@@ -3,6 +3,19 @@ import { generateReply } from "../src/gemini.js";
 const MAX_MESSAGE_LENGTH = 2000;
 const MAX_HISTORY_ITEMS = 12;
 
+function providerError(error) {
+  const status = Number(error?.status || error?.code) || 0;
+  const rawMessage = String(error?.message || "Unknown Gemini API error")
+    .replace(/AIza[\w-]{20,}/g, "[REDACTED_API_KEY]")
+    .slice(0, 240);
+
+  if (status === 400) return { status, message: "Gemini rejected the request. Check the model name and API request." };
+  if (status === 401 || status === 403) return { status, message: "Gemini rejected the API key or the key does not have permission. Check that it belongs to a project with the Gemini API enabled." };
+  if (status === 404) return { status, message: "The configured Gemini model was not found or is unavailable for this API." };
+  if (status === 429) return { status, message: "Gemini free-tier quota or rate limit has been reached. Check AI Studio quota and try again later." };
+  return { status: status || 500, message: rawMessage };
+}
+
 export default async function handler(req, res) {
   if (req.method === "GET") {
     return res.status(200).json({ ok: true, service: "WhatsApp AI Assistant API" });
@@ -33,10 +46,14 @@ export default async function handler(req, res) {
     const reply = await generateReply(safeHistory, message.trim());
     return res.status(200).json({ reply });
   } catch (error) {
-    console.error("Chat API error:", error.message);
-    const invalidHistory = error.message === "Invalid chat history item.";
-    return res.status(invalidHistory ? 400 : 500).json({
-      error: invalidHistory ? error.message : "AI reply failed. Check GEMINI_API_KEY and your Gemini API quota."
+    if (error.message === "Invalid chat history item.") {
+      return res.status(400).json({ error: error.message });
+    }
+
+    const diagnostic = providerError(error);
+    console.error("Gemini API failure:", { status: diagnostic.status, message: diagnostic.message });
+    return res.status(500).json({
+      error: `Gemini API error (${diagnostic.status}): ${diagnostic.message}`
     });
   }
 }
