@@ -1,13 +1,14 @@
 import { GoogleGenAI } from "@google/genai";
 
-const apiKey = process.env.GEMINI_API_KEY;
 const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+let ai;
 
-if (!apiKey) {
-  throw new Error("GEMINI_API_KEY is missing. Add it to your .env file.");
+function getClient() {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new Error("GEMINI_API_KEY is missing. Add it in deployment environment variables.");
+  if (!ai) ai = new GoogleGenAI({ apiKey });
+  return ai;
 }
-
-const ai = new GoogleGenAI({ apiKey });
 
 const systemInstruction = `
 You are a friendly assistant replying on behalf of the account owner.
@@ -29,14 +30,9 @@ export async function generateReply(history, message) {
     { role: "user", parts: [{ text: message }] }
   ];
 
-  const response = await ai.models.generateContent({
-    model,
-    contents,
-    config: {
-      systemInstruction,
-      temperature: 0.7,
-      maxOutputTokens: 220
-    }
+  const response = await getClient().models.generateContent({
+    model, contents,
+    config: { systemInstruction, temperature: 0.7, maxOutputTokens: 220 }
   });
 
   return response.text?.trim() || "Main abhi iska jawab generate nahi kar pa raha. Owner baad mein personally reply karega.";
