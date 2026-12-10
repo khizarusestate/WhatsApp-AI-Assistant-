@@ -1,0 +1,19 @@
+{
+  "name": "whatsapp-ai-assistant",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A private Gemini-powered chat assistant starter with an allowlist-ready design.",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@google/genai": "^1.30.0",
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0"
+  }
+}
